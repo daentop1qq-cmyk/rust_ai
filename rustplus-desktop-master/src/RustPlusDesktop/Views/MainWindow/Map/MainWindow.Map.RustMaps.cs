@@ -1975,13 +1975,16 @@ namespace RustPlusDesk.Views
                 string folderPath = Map3DLocalBuildService.GetPreparedFolderPath(profile, profile.RustMapsMapId);
                 if (!System.IO.File.Exists(System.IO.Path.Combine(folderPath, "map_data.json")))
                 {
-                    // Offer to parse rather than sending them off to build the 3D map.
-                    if (!await OfferMapParseForHeatmapAsync(profile))
+                    if (!_isMap3DActive && MapParserHost.ResolveParserAssembly() == null)
                     {
-                        return;
+                        if (!HasImportedHeatmaps(profile) && !await ImportHeatmapsFor2DAsync(profile)) return;
                     }
-
-                    UpdateRustMapsUi();
+                    else
+                    {
+                        // Offer to parse rather than sending them off to build the 3D map.
+                        if (!await OfferMapParseForHeatmapAsync(profile)) return;
+                        UpdateRustMapsUi();
+                    }
                 }
             }
 
@@ -2149,6 +2152,11 @@ namespace RustPlusDesk.Views
             bool missingCategory = false;
             var profile = _vm.Selected;
             if (profile == null) return;
+            if (HasImportedHeatmaps(profile))
+            {
+                await DrawImportedHeatmapAsync(profile, category);
+                return;
+            }
 
             string folderPath = Map3DLocalBuildService.GetPreparedFolderPath(profile, profile.RustMapsMapId);
             string dataPath = System.IO.Path.Combine(folderPath, "map_data.json");
