@@ -6,7 +6,10 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using RustPlusDesk.Services.LocalMap3D;
 
@@ -55,6 +58,19 @@ public partial class MainWindow
 
         var profile = _vm.Selected;
         var view = new WebView2();
+        // Keep progress outside WebView's native HWND: WPF overlays cannot reliably cover it.
+        var status = new TextBlock
+        {
+            Text = "Подготовка WebView2…",
+            Foreground = Brushes.White,
+            Background = new SolidColorBrush(Color.FromRgb(30, 41, 48)),
+            Padding = new Thickness(12, 8, 12, 8),
+            TextWrapping = TextWrapping.Wrap
+        };
+        var layout = new DockPanel();
+        DockPanel.SetDock(status, Dock.Top);
+        layout.Children.Add(status);
+        layout.Children.Add(view);
         var window = new Window
         {
             Title = Helpers.Loc.Text("LocalTerrainTitle", "3D terrain preview (local)"),
@@ -64,9 +80,19 @@ public partial class MainWindow
             MinHeight = 320,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = this,
-            Content = view
+            Content = layout
         };
         bool pageReady = false;
+        var startupTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(25) };
+        startupTimer.Tick += (_, _) =>
+        {
+            startupTimer.Stop();
+            if (!pageReady && window.IsVisible)
+            {
+                status.Text = "3D-просмотр не ответил. Проверьте WebView2 Runtime и аппаратное ускорение; подробности — в журнале [3D Map].";
+                AppendLog("[3D Map] Local viewer did not report ready within 25 seconds.");
+            }
+        };
         var playerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         playerTimer.Tick += (_, _) =>
         {
@@ -85,24 +111,80 @@ public partial class MainWindow
             catch (InvalidOperationException) { /* WebView is closing. */ }
             catch (COMException) { playerTimer.Stop(); } // Browser process exited.
         };
-        window.Closed += (_, _) => { playerTimer.Stop(); view.Dispose(); };
+        window.Closed += (_, _) => { startupTimer.Stop(); playerTimer.Stop(); view.Dispose(); };
         try
         {
             window.Show();
-            await view.EnsureCoreWebView2Async();
+            startupTimer.Start();
+            // Match the other map views: WebView2's default profile may sit beside the
+            // executable, which can be read-only (for example under Program Files).
+            string webViewDataFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RustPlusDesk", "WebView2");
+            Directory.CreateDirectory(webViewDataFolder);
+            _map3DWebViewEnvironment ??= await CoreWebView2Environment.CreateAsync(userDataFolder: webViewDataFolder);
             if (!window.IsVisible) return;
+            await view.EnsureCoreWebView2Async(_map3DWebViewEnvironment);
+            if (!window.IsVisible) return;
+            status.Text = "Загрузка локального 3D-просмотра…";
             view.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            view.CoreWebView2.WebMessageReceived += (_, args) =>
+            {
+                try
+                {
+                    using var message = JsonDocument.Parse(args.WebMessageAsJson);
+                    if (!message.RootElement.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String) return;
+                    if (type.GetString() == "local-viewer-ready")
+                    {
+                        pageReady = true;
+                        startupTimer.Stop();
+                        status.Visibility = Visibility.Collapsed;
+                        playerTimer.Start();
+                        AppendLog("[3D Map] Local terrain viewer initialized. The selected map is not verified against the server.");
+                    }
+                    else if (type.GetString() == "local-viewer-error")
+                    {
+                        pageReady = false;
+                        startupTimer.Stop();
+                        playerTimer.Stop();
+                        status.Visibility = Visibility.Visible;
+                        status.Text = "Ошибка инициализации 3D-просмотра. Проверьте WebGL и аппаратное ускорение WebView2.";
+                        AppendLog("[3D Map] Local viewer reported a JavaScript or WebGL initialization error.");
+                    }
+                }
+                catch (JsonException) { /* Ignore unrelated or malformed messages. */ }
+                catch (InvalidOperationException) { /* Ignore messages that are not JSON objects. */ }
+            };
+            view.CoreWebView2.ProcessFailed += (_, args) =>
+            {
+                pageReady = false;
+                startupTimer.Stop();
+                playerTimer.Stop();
+                status.Visibility = Visibility.Visible;
+                status.Text = "Процесс WebView2 завершился. Закройте окно и попробуйте снова; подробности в журнале.";
+                AppendLog($"[3D Map] Local viewer process failed: {args.ProcessFailedKind}.");
+            };
             view.CoreWebView2.NavigationStarting += (_, args) =>
             {
-                if (!args.Uri.Equals("about:blank", StringComparison.OrdinalIgnoreCase)) args.Cancel = true;
+                if (!string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
+                {
+                    args.Cancel = true;
+                    AppendLog("[3D Map] Blocked unexpected local viewer navigation.");
+                }
             };
             view.CoreWebView2.NavigationCompleted += (_, args) =>
             {
-                pageReady = args.IsSuccess;
-                if (pageReady) playerTimer.Start();
+                if (!args.IsSuccess)
+                {
+                    pageReady = false;
+                    startupTimer.Stop();
+                    playerTimer.Stop();
+                    status.Visibility = Visibility.Visible;
+                    status.Text = "Не удалось загрузить локальную страницу 3D-просмотра. Подробности в журнале.";
+                    AppendLog($"[3D Map] Local viewer navigation failed: {args.WebErrorStatus}.");
+                }
             };
             view.NavigateToString(html);
-            AppendLog("[3D Map] Local terrain preview opened with approximate biomes, unnamed monuments, simplified paths and team points. The selected map is not verified against the server.");
+            AppendLog("[3D Map] Loading local terrain viewer in WebView2.");
         }
         catch
         {
