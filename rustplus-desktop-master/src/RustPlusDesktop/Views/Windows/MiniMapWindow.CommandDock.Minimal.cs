@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using RustPlusDesk.Helpers;
 using RustPlusDesk.Models;
+using RustPlusDesk.Services;
 
 namespace RustPlusDesk
 {
@@ -59,13 +60,15 @@ namespace RustPlusDesk
             _peeking = false;
             Visibility = Visibility.Visible;
 
-            // Never in front of anything. The mini-map is a second-monitor window and was
-            // taken off topmost on purpose — putting it back over a full-screen game
-            // permanently is exactly what it must not do. The only thing that lifts it is the
-            // key being held, for as long as it is held.
-            Topmost = false;
-            Reorder(HwndNoTopmost, show: true);
+            // With no peek key configured, honor the "always visible" setting. With a key,
+            // keep the map behind the game until the user holds that key.
+            Topmost = false; // Native z-order is authoritative (see Reorder).
+            Reorder(ShouldKeepMiniMapOnTop(TrackingService.MiniMapPeekHotkey)
+                ? HwndTopmost : HwndNoTopmost, show: true);
         }
+
+        internal static bool ShouldKeepMiniMapOnTop(string? peekHotkey) =>
+            string.IsNullOrWhiteSpace(peekHotkey);
 
         /// <summary>Lets the game cover it again.</summary>
         public void HideAfterPeek()
