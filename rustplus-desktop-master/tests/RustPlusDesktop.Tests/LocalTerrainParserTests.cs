@@ -51,10 +51,12 @@ public class LocalTerrainParserTests
         world.WriteByte(8); world.Write(Varint(4500));
         world.Write(Layer("topology", new byte[16]));
         world.Write(Layer("biome", new byte[20]));
+        world.Write(Layer("splat", new byte[32]));
         var inputs = LocalTerrainParser.ParseSpawnLayers(world.ToArray());
         Assert.AreEqual(4500, inputs.WorldSize);
         Assert.AreEqual(16, inputs.Topology.Length);
         Assert.AreEqual(20, inputs.Biome.Length);
+        Assert.AreEqual(32, inputs.Splat!.Length);
     }
 
     [TestMethod]

@@ -66,7 +66,7 @@ internal static class LocalTerrainParser
         catch { output.Dispose(); throw; }
     }
 
-    internal sealed record SpawnLayers(int WorldSize, byte[] Topology, byte[] Biome);
+    internal sealed record SpawnLayers(int WorldSize, byte[] Topology, byte[] Biome, byte[]? Splat = null);
 
     /// <summary>Read filter inputs separately; missing or corrupt input must not produce a blank result.</summary>
     internal static SpawnLayers ReadSpawnLayers(string path)
@@ -78,7 +78,7 @@ internal static class LocalTerrainParser
     internal static SpawnLayers ParseSpawnLayers(ReadOnlySpan<byte> data)
     {
         int size = 0;
-        byte[]? topology = null, biome = null;
+        byte[]? topology = null, biome = null, splat = null;
         var world = new ProtoReader(data);
         while (world.Next(out int field, out int wire))
         {
@@ -96,12 +96,13 @@ internal static class LocalTerrainParser
                 }
                 if (string.Equals(name, "topology", StringComparison.OrdinalIgnoreCase)) topology = payload.ToArray();
                 if (string.Equals(name, "biome", StringComparison.OrdinalIgnoreCase)) biome = payload.ToArray();
+                if (string.Equals(name, "splat", StringComparison.OrdinalIgnoreCase)) splat = payload.ToArray();
             }
             else world.Skip(wire);
         }
         if (size <= 0 || topology is null || biome is null)
             throw new InvalidDataException("Map needs a world size, topology and biome layers.");
-        return new SpawnLayers(size, topology, biome);
+        return new SpawnLayers(size, topology, biome, splat);
     }
 
     private static ulong ReadStreamVarint(BinaryReader reader)
