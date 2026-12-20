@@ -7380,8 +7380,6 @@
                                         tutorials:Tutorial.TargetId="Map.Open3D"
                                         Width="38"
                                         Click="BtnOpen3DMap_Click"
-                                        MouseEnter="BtnOpen3DMap_MouseEnter"
-                                        MouseLeave="BtnOpen3DMap_MouseLeave"
                                         AutomationProperties.Name="{DynamicResource UiShowLocal3DMap}"
                                         Content="3D" />
                                     <Border Width="1" Height="14" VerticalAlignment="Center" Background="{DynamicResource StrokeSubtle}" />
@@ -8023,26 +8021,6 @@
                                                 <TextBlock Text="{DynamicResource UiSendToDiscord}" FontSize="{DynamicResource TypeCaption}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </ui:Button>
-                                        <Popup
-                                            x:Name="Map3DAuthPopup"
-                                            AllowsTransparency="True"
-                                            PopupAnimation="Fade"
-                                            IsOpen="False"
-                                            Placement="Bottom"
-                                            PlacementTarget="{Binding ElementName=BtnOpen3DMap}"
-                                            StaysOpen="True"
-                                            IsHitTestVisible="False">
-                                            <ui:Card Margin="8,0,0,0" Padding="12,10" Background="#F20E1117" BorderBrush="#55FF8C00" BorderThickness="1" MaxWidth="280" IsHitTestVisible="False">
-                                                <StackPanel>
-                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                        <ui:SymbolIcon Symbol="PersonLock20" Foreground="#FF8C00" Margin="0,0,7,0" />
-                                                        <TextBlock Text="{DynamicResource UiLoginRequired}" FontSize="13" FontWeight="SemiBold" Foreground="White" />
-                                                    </StackPanel>
-                                                    <TextBlock Text="{DynamicResource UiLogInToYourRustDeskAccountToGenerate3DMapsAndHeatmaps}" TextWrapping="Wrap" FontSize="12" Foreground="#D8FFFFFF" />
-                                                </StackPanel>
-                                            </ui:Card>
-                                        </Popup>
-
                                         <!-- Heatmap Button -->
                                         <Grid Margin="0,2,0,0">
                                             <Border x:Name="HeatmapActiveGlow" Background="{DynamicResource WarnOrangeBrush}" Opacity="0.18" CornerRadius="4" Visibility="Collapsed" />
@@ -8065,44 +8043,7 @@
                                                                VerticalAlignment="Center" Margin="4,0,0,0" MaxWidth="140" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
                                                 </StackPanel>
                                             </ui:Button>
-                                            <Button
-                                                x:Name="BtnToggleHeatmapGate"
-                                                Background="Transparent"
-                                                BorderBrush="Transparent"
-                                                BorderThickness="0"
-                                                Click="BtnToggleHeatmapGate_Click"
-                                                MouseEnter="BtnToggleHeatmapGate_MouseEnter"
-                                                MouseLeave="BtnToggleHeatmapGate_MouseLeave"
-                                                AutomationProperties.Name="{DynamicResource UiHeatmapsUnavailable}"
-                                                HorizontalAlignment="Stretch"
-                                                VerticalAlignment="Stretch"
-                                                Visibility="Collapsed">
-                                                <Button.Template>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border Background="Transparent" />
-                                                    </ControlTemplate>
-                                                </Button.Template>
-                                            </Button>
                                         </Grid>
-                                        <Popup
-                                            x:Name="HeatmapAvailabilityPopup"
-                                            AllowsTransparency="True"
-                                            PopupAnimation="Fade"
-                                            IsOpen="False"
-                                            Placement="Right"
-                                            PlacementTarget="{Binding ElementName=BtnToggleHeatmapGate}"
-                                            StaysOpen="True"
-                                            IsHitTestVisible="False">
-                                            <ui:Card Margin="8,0,0,0" Padding="12,10" Background="#F20E1117" BorderBrush="#55FF8C00" BorderThickness="1" MaxWidth="280" IsHitTestVisible="False">
-                                                <StackPanel>
-                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                        <ui:SymbolIcon Symbol="Info20" Foreground="#FF8C00" Margin="0,0,7,0" />
-                                                        <TextBlock Text="{DynamicResource UiHeatmapsUnavailable}" FontSize="13" FontWeight="SemiBold" Foreground="White" />
-                                                    </StackPanel>
-                                                    <TextBlock x:Name="TxtHeatmapAvailabilityMessage" Text="{DynamicResource UiLogInToYourRustDeskAccountToGenerate3DMapsAndHeatmaps}" TextWrapping="Wrap" FontSize="12" Foreground="#D8FFFFFF" />
-                                                </StackPanel>
-                                            </ui:Card>
-                                        </Popup>
                                         <Popup
                                             x:Name="HeatmapPopup"
                                             tutorials:Tutorial.TargetId="Map.HeatmapSelector"

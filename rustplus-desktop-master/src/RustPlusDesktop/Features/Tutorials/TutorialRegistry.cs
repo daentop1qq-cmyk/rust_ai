@@ -199,7 +199,6 @@ public sealed class TutorialRegistry : ITutorialRegistry
 
         Def("map-3d", 60, "Maps", false,
             Step("map3d.open", "Map.Open3D", "map", TutorialPlacement.Left, allowInteraction: true),
-            Step("map3d.account", "Settings.Cloud", "settings", TutorialPlacement.Right, allowInteraction: true),
             Step("map3d.viewport", page: "map", webTarget: "threeD.viewport", condition: c => c.HasMap),
             Step("map3d.toolbar", page: "map", webTarget: "threeD.toolbar", condition: c => c.HasMap),
             Step("map3d.build", page: "map", webTarget: "threeD.buildMode", condition: c => c.HasMap),
