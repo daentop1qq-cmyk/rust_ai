@@ -38,6 +38,26 @@ public class LocalTerrainParserTests
     }
 
     [TestMethod]
+    public void ReadsSpawnInputLayersIndependentlyOfTerrain()
+    {
+        byte[] Layer(string name, byte[] data)
+        {
+            using var layer = new MemoryStream();
+            layer.Write(Field(1, Encoding.UTF8.GetBytes(name)));
+            layer.Write(Field(2, data));
+            return Field(2, layer.ToArray());
+        }
+        using var world = new MemoryStream();
+        world.WriteByte(8); world.Write(Varint(4500));
+        world.Write(Layer("topology", new byte[16]));
+        world.Write(Layer("biome", new byte[20]));
+        var inputs = LocalTerrainParser.ParseSpawnLayers(world.ToArray());
+        Assert.AreEqual(4500, inputs.WorldSize);
+        Assert.AreEqual(16, inputs.Topology.Length);
+        Assert.AreEqual(20, inputs.Biome.Length);
+    }
+
+    [TestMethod]
     public void LocalViewerNavigationAllowsOnlyTheInMemoryDocument()
     {
         Assert.IsTrue(LocalViewerNavigationPolicy.IsDocument(LocalViewerNavigationPolicy.DocumentUrl));

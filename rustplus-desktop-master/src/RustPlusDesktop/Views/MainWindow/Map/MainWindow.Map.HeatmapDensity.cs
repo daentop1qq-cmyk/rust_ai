@@ -41,11 +41,11 @@ public partial class MainWindow
         return heatmap;
     }
 
-    private async Task RenderHeatmapRasterAsync(byte[] data, int size)
+    private async Task RenderHeatmapRasterAsync(byte[] data, int size, Func<bool>? stillCurrent = null)
     {
         float minDensity = (float)TrackingService.HeatmapMinDensity;
         int[]? pixels = await Task.Run(() => ResourceHeatmapRaster.Colorize(data, size, minDensity));
-        if (pixels == null) return;
+        if (pixels == null || (stillCurrent != null && !stillCurrent())) return;
 
         // Apply the scale and margin
         var ptTopLeft = WorldToImagePx(0, _worldSizeS);
@@ -132,7 +132,11 @@ public partial class MainWindow
             return;
         }
 
-        if (_heatmapRasterCache is { } c && c.Category == category)
+        if (_vm.Selected is { } selected && HasImportedHeatmaps(selected))
+        {
+            await DrawImportedHeatmapAsync(selected, category);
+        }
+        else if (_heatmapRasterCache is { } c && c.Category == category)
         {
             await RenderHeatmapRasterAsync(c.Data, c.Size);
         }

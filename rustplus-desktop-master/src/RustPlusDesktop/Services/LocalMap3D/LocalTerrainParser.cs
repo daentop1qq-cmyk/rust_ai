@@ -25,35 +25,83 @@ internal static class LocalTerrainParser
 
     internal static Terrain Read(string path)
     {
+        using var output = ReadWorld(path);
+        return ParseWorld(output.GetBuffer().AsSpan(0, checked((int)output.Length)));
+    }
+
+    private static MemoryStream ReadWorld(string path)
+    {
         using var file = File.OpenRead(path);
         if (file.Length > MaxWorldBytes) throw new InvalidDataException("Map file is too large.");
         using var reader = new BinaryReader(file, Encoding.UTF8, leaveOpen: true);
         var version = reader.ReadUInt32();
         if (version != 9 && version != 10) throw new InvalidDataException($"Unsupported Rust map version: {version}.");
         if (version == 10) reader.ReadInt64();
-        using var output = new MemoryStream();
-        while (file.Position < file.Length)
+        var output = new MemoryStream();
+        try
         {
-            ulong flags = ReadStreamVarint(reader);
-            ulong rawLength = ReadStreamVarint(reader);
-            if ((flags & ~3UL) != 0 || rawLength > 16 * 1024 * 1024 || rawLength > (ulong)(MaxWorldBytes - output.Length))
-                throw new InvalidDataException("Invalid or oversized map compression chunk.");
-            bool isCompressed = (flags & 1) != 0;
-            ulong compressedLength = isCompressed ? ReadStreamVarint(reader) : rawLength;
-            if (compressedLength > rawLength || compressedLength > (ulong)(file.Length - file.Position))
-                throw new InvalidDataException("Truncated map compression chunk.");
-            byte[] input = reader.ReadBytes((int)compressedLength);
-            if (input.Length != (int)compressedLength) throw new InvalidDataException("Truncated map compression chunk.");
-            if (!isCompressed) output.Write(input, 0, input.Length);
-            else
+            while (file.Position < file.Length)
             {
-                byte[] decoded = new byte[(int)rawLength];
-                int written = LZ4Codec.Decode(input, 0, input.Length, decoded, 0, decoded.Length, true);
-                if (written != decoded.Length) throw new InvalidDataException("Invalid map compression chunk.");
-                output.Write(decoded, 0, written);
+                ulong flags = ReadStreamVarint(reader);
+                ulong rawLength = ReadStreamVarint(reader);
+                if ((flags & ~3UL) != 0 || rawLength > 16 * 1024 * 1024 || rawLength > (ulong)(MaxWorldBytes - output.Length))
+                    throw new InvalidDataException("Invalid or oversized map compression chunk.");
+                bool isCompressed = (flags & 1) != 0;
+                ulong compressedLength = isCompressed ? ReadStreamVarint(reader) : rawLength;
+                if (compressedLength > rawLength || compressedLength > (ulong)(file.Length - file.Position))
+                    throw new InvalidDataException("Truncated map compression chunk.");
+                byte[] input = reader.ReadBytes((int)compressedLength);
+                if (input.Length != (int)compressedLength) throw new InvalidDataException("Truncated map compression chunk.");
+                if (!isCompressed) output.Write(input, 0, input.Length);
+                else
+                {
+                    byte[] decoded = new byte[(int)rawLength];
+                    int written = LZ4Codec.Decode(input, 0, input.Length, decoded, 0, decoded.Length, true);
+                    if (written != decoded.Length) throw new InvalidDataException("Invalid map compression chunk.");
+                    output.Write(decoded, 0, written);
+                }
             }
+            return output;
         }
-        return ParseWorld(output.GetBuffer().AsSpan(0, checked((int)output.Length)));
+        catch { output.Dispose(); throw; }
+    }
+
+    internal sealed record SpawnLayers(int WorldSize, byte[] Topology, byte[] Biome);
+
+    /// <summary>Read filter inputs separately; missing or corrupt input must not produce a blank result.</summary>
+    internal static SpawnLayers ReadSpawnLayers(string path)
+    {
+        using var output = ReadWorld(path);
+        return ParseSpawnLayers(output.GetBuffer().AsSpan(0, checked((int)output.Length)));
+    }
+
+    internal static SpawnLayers ParseSpawnLayers(ReadOnlySpan<byte> data)
+    {
+        int size = 0;
+        byte[]? topology = null, biome = null;
+        var world = new ProtoReader(data);
+        while (world.Next(out int field, out int wire))
+        {
+            if (field == 1 && wire == 0) size = checked((int)world.Varint());
+            else if (field == 2 && wire == 2)
+            {
+                var layer = new ProtoReader(world.Bytes());
+                string? name = null;
+                ReadOnlySpan<byte> payload = default;
+                while (layer.Next(out int key, out int type))
+                {
+                    if (key == 1 && type == 2) name = Encoding.UTF8.GetString(layer.Bytes());
+                    else if (key == 2 && type == 2) payload = layer.Bytes();
+                    else layer.Skip(type);
+                }
+                if (string.Equals(name, "topology", StringComparison.OrdinalIgnoreCase)) topology = payload.ToArray();
+                if (string.Equals(name, "biome", StringComparison.OrdinalIgnoreCase)) biome = payload.ToArray();
+            }
+            else world.Skip(wire);
+        }
+        if (size <= 0 || topology is null || biome is null)
+            throw new InvalidDataException("Map needs a world size, topology and biome layers.");
+        return new SpawnLayers(size, topology, biome);
     }
 
     private static ulong ReadStreamVarint(BinaryReader reader)
