@@ -12,7 +12,6 @@ using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
 using RustPlusDesk.Services;
-using RustPlusDesk.Services.Auth;
 using RustPlusDesk.Services.ModelPacks;
 using RustPlusDesk.Views.Windows;
 using System.Windows;
@@ -121,38 +120,11 @@ namespace RustPlusDesk.Views
                 BtnOpenRustMaps.IsEnabled = false;
             }
 
-            bool isAuthenticated = SupabaseAuthManager.IsDiscordAuthenticated || SupabaseAuthManager.IsEmailAuthenticated;
+            // Local map parsing and heatmaps do not require a cloud account.
             bool hasLocal3DMapContext = profile.IsFullConnected || isPlaceholder;
-            if (!hasLocal3DMapContext)
-            {
-                HideMap3DAuthPopup();
-                HeatmapAvailabilityPopup.IsOpen = false;
-            }
-            if (isAuthenticated)
-                HideMap3DAuthPopup();
-
-            // Missing map data is no longer a reason to block the button: clicking it
-            // now offers to parse the map file, which is all a heatmap needs. Only a
-            // missing login still gates it.
             BtnToggleHeatmap.Visibility = hasLocal3DMapContext ? Visibility.Visible : Visibility.Collapsed;
-            BtnToggleHeatmap.IsEnabled = hasLocal3DMapContext && isAuthenticated;
-
-            string? heatmapUnavailableReason = !isAuthenticated
-                ? "Log in to your Rust+ Desk account to use generated heatmaps."
-                : null;
-            BtnToggleHeatmapGate.Visibility = hasLocal3DMapContext && heatmapUnavailableReason != null
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-            if (heatmapUnavailableReason != null)
-            {
-                HeatmapPopup.IsOpen = false;
-                TxtHeatmapAvailabilityMessage.Text = heatmapUnavailableReason;
-                System.Windows.Automation.AutomationProperties.SetName(BtnToggleHeatmapGate, $"Heatmaps unavailable. {heatmapUnavailableReason}");
-            }
-            else
-            {
-                HeatmapAvailabilityPopup.IsOpen = false;
-            }
+            BtnToggleHeatmap.IsEnabled = hasLocal3DMapContext;
+            if (!hasLocal3DMapContext) HeatmapPopup.IsOpen = false;
 
             if (RustPlusDesk.Services.Auth.SupabaseAuthManager.IsPremium)
             {
@@ -394,13 +366,6 @@ namespace RustPlusDesk.Views
             if (profile == null || (!profile.IsFullConnected && !isPlaceholder && !savedMapWhileUnreachable))
             {
                 AppendLog("[3D Map] Fully connect to a server or select an imported offline map before building a local 3D map.");
-                return;
-            }
-
-            if (!SupabaseAuthManager.IsDiscordAuthenticated && !SupabaseAuthManager.IsEmailAuthenticated)
-            {
-                AppendLog("[3D Map] Account or Discord login required before local 3D map import.");
-                ShowMap3DAuthPopup();
                 return;
             }
 
@@ -772,13 +737,6 @@ namespace RustPlusDesk.Views
                 return false;
             }
 
-            if (!SupabaseAuthManager.IsDiscordAuthenticated && !SupabaseAuthManager.IsEmailAuthenticated)
-            {
-                AppendLog($"{tag} Account or Discord login required before parsing the map file.");
-                ShowMap3DAuthPopup();
-                return false;
-            }
-
             var ask = new Wpf.Ui.Controls.MessageBox
             {
                 Title = Helpers.Loc.Text("HeatmapParseMapTitle", "Parse map file?"),
@@ -848,28 +806,6 @@ namespace RustPlusDesk.Views
                 UpdateMapViewSelector();
         }
 
-        private void BtnOpen3DMap_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            bool isAuthenticated = SupabaseAuthManager.IsDiscordAuthenticated || SupabaseAuthManager.IsEmailAuthenticated;
-            if (!isAuthenticated && BtnOpen3DMap.IsEnabled)
-                ShowMap3DAuthPopup();
-        }
-
-        private void BtnOpen3DMap_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            HideMap3DAuthPopup();
-        }
-
-        private void ShowMap3DAuthPopup()
-        {
-            Map3DAuthPopup.IsOpen = true;
-        }
-
-        private void HideMap3DAuthPopup()
-        {
-            Map3DAuthPopup.IsOpen = false;
-        }
-
         private void UpdateMapViewSelector()
         {
             if (BtnView2D == null || BtnOpen3DMap == null || BtnMiniMap == null || BtnFitMap == null) return;
@@ -898,21 +834,6 @@ namespace RustPlusDesk.Views
             button.Foreground = active
                 ? (Brush?)Application.Current.TryFindResource("TextPrimary") ?? Brushes.White
                 : (Brush?)Application.Current.TryFindResource("TextSecondary") ?? new SolidColorBrush(Color.FromRgb(0xA3, 0xAD, 0xBD));
-        }
-
-        private void BtnToggleHeatmapGate_Click(object sender, RoutedEventArgs e)
-        {
-            HeatmapAvailabilityPopup.IsOpen = true;
-        }
-
-        private void BtnToggleHeatmapGate_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            HeatmapAvailabilityPopup.IsOpen = true;
-        }
-
-        private void BtnToggleHeatmapGate_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            HeatmapAvailabilityPopup.IsOpen = false;
         }
 
         /// <summary>
