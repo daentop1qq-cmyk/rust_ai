@@ -27,7 +27,8 @@ Rust+ Desktop v7.0.0 introduced an interactive 2D/3D Map engine. **Please note t
 **What this means for local builds:**
 - You do **not** need the `vendor/MapParser` folder to successfully compile and run the application.
 - The build will succeed without it.
-- However, the 3D Map functionality will be unavailable/disabled in your local build.
+- Without it, the 3D button offers a separate basic local terrain preview, including unnamed monument points and simplified road, rail, river and powerline paths. Select a current `.map` file manually; the preview does not verify that it belongs to the connected server.
+- The preview is not a replacement for the full viewer: it shows monument positions only as unnamed points; it does not provide monument models, buildings, live players, in-game textures, generated heatmaps, or other advanced features. The full licensed parser and viewer are still needed for those.
 
 ---
 

@@ -9385,4 +9385,10 @@ The answer itself was unaffected. If the model name is the problem, change it un
   <data name="CodeUiChangePassword" xml:space="preserve">
     <value>Change password</value>
   </data>
+  <data name="MapParserMissingTitle" xml:space="preserve"><value>3D map component missing</value></data>
+  <data name="MapParserMissingMessage" xml:space="preserve"><value>MapParser is not included in this build. Use a build that contains the licensed MapParser component, or add an authorized MapParser checkout and rebuild.</value></data>
+  <data name="LocalTerrainTitle" xml:space="preserve"><value>3D terrain preview (local)</value></data>
+  <data name="LocalTerrainPick" xml:space="preserve"><value>Select the current server&#x27;s Rust .map file</value></data>
+  <data name="LocalTerrainErrorTitle" xml:space="preserve"><value>Could not open the 3D map</value></data>
+  <data name="LocalTerrainErrorMessage" xml:space="preserve"><value>Check the map file and WebView2 runtime. See the application log for details.</value></data>
 </root>
