@@ -523,14 +523,52 @@ public static class Map3DLocalBuildService
 
     private static IEnumerable<string> FindRustInstallDirectories()
     {
+        var paths = new List<string>();
+        AddRegistrySteamPath(paths, Registry.LocalMachine,
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 252490", "InstallLocation");
+        AddRegistrySteamPath(paths, Registry.LocalMachine,
+            @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 252490", "InstallLocation");
+        AddRegistrySteamPath(paths, Registry.CurrentUser,
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 252490", "InstallLocation");
+
         foreach (var steamRoot in FindSteamRoots())
-        {
             foreach (var library in EnumerateSteamLibraries(steamRoot))
+                paths.Add(Path.Combine(library, "steamapps", "common", "Rust"));
+
+        // Steam's registry or libraryfolders.vdf can be missing or outdated. Probe only common
+        // library roots on fixed disks, never recursively scan whole disks or network drives.
+        foreach (var library in FindCommonFixedDriveLibraries())
+            paths.Add(Path.Combine(library, "steamapps", "common", "Rust"));
+
+        return paths.Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(NormalizeSteamPath)
+            .Where(Directory.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> FindCommonFixedDriveLibraries()
+    {
+        var libraries = new List<string>();
+        try
+        {
+            foreach (var drive in DriveInfo.GetDrives())
             {
-                string rust = Path.Combine(library, "steamapps", "common", "Rust");
-                if (Directory.Exists(rust)) yield return rust;
+                try
+                {
+                    if (drive.DriveType != DriveType.Fixed || !drive.IsReady) continue;
+                    string root = drive.RootDirectory.FullName;
+                    libraries.Add(root);
+                    libraries.Add(Path.Combine(root, "SteamLibrary"));
+                    libraries.Add(Path.Combine(root, "Steam"));
+                    libraries.Add(Path.Combine(root, "Games", "Steam"));
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
         }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return libraries;
     }
 
     private static IEnumerable<string> FindSteamRoots()
@@ -554,7 +592,7 @@ public static class Map3DLocalBuildService
             .Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static IEnumerable<string> EnumerateSteamLibraries(string steamRoot)
+    internal static IEnumerable<string> EnumerateSteamLibraries(string steamRoot)
     {
         yield return steamRoot;
 
@@ -565,9 +603,13 @@ public static class Map3DLocalBuildService
         try { text = File.ReadAllText(libraryFolders); }
         catch { yield break; }
 
-        foreach (Match m in Regex.Matches(text, @"""path""\s+""(?<path>(?:\\.|[^""\\])*)"""))
+        // Current VDF uses "path" in a numbered object; older Steam used a numbered
+        // string directly. Unescape VDF backslashes once (Regex.Unescape accepts unrelated
+        // escape sequences and can corrupt paths, notably UNC shares).
+        const string entries = "\"(?:path|[0-9]+)\"\\s+\"(?<path>(?:\\\\.|[^\"\\\\])*)\"";
+        foreach (Match m in Regex.Matches(text, entries, RegexOptions.IgnoreCase))
         {
-            string library = Regex.Unescape(m.Groups["path"].Value).Replace("\\\\", "\\");
+            string library = m.Groups["path"].Value.Replace("\\\\", "\\").Replace("\\\"", "\"");
             if (Directory.Exists(library)) yield return library;
         }
     }

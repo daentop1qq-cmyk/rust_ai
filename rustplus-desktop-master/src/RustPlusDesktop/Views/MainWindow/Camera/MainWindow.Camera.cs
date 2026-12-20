@@ -441,8 +441,8 @@ internal readonly HashSet<string> _camBusy = new(StringComparer.OrdinalIgnoreCas
 
             _miniMap.Show();
 
-            // Not in front of anything until the peek key says so. Applied after Show so the
-            // window exists and has a handle to reorder.
+            // Apply the always-visible or hold-to-peek setting after Show, when the window
+            // has a handle that can be reordered without stealing the game's focus.
             _miniMap.ApplyPeekVisibility();
 
             EnsureDeviceOverlayOpen();
