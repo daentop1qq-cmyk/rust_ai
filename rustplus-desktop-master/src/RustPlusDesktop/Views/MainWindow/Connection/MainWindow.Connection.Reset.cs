@@ -261,6 +261,19 @@ public partial class MainWindow
     private async void BtnConnect_Click(object sender, RoutedEventArgs e)
     {
         if (_connectionActionPending || _vm.IsConnectionLoading || _vm.IsInitializing) return;
+        if (_vm.Selected is null)
+        {
+            // There is nothing to connect to yet. Do not set busy/full-connect flags: that
+            // previously made this button appear to do nothing and left the UI in a stale state.
+            var title = _vm.Servers.Count == 0
+                ? Properties.Resources.GetString("PairingGuideListeningTitle")
+                : Properties.Resources.SnackbarTitleConnection;
+            var message = _vm.Servers.Count == 0
+                ? Properties.Resources.GetString("PairingGuideListeningMessage")
+                : Properties.Resources.PleaseSelectServerFirst;
+            ShowInfoSnackbar(title, message, Wpf.Ui.Controls.ControlAppearance.Info);
+            return;
+        }
         _connectionActionPending = true;
         _vm.IsFullConnectRequested = true;
         _vm.IsConnectionLoading = !HasMapImage;
