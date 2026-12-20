@@ -525,10 +525,24 @@ namespace RustPlusDesk.Services
             credentials = null;
             try
             {
-                var json = File.ReadAllText(ConfigPath);
+                return TryParseCredentials(File.ReadAllText(ConfigPath), out credentials);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Do not print config contents or exception messages containing local paths.
+                _log("[fcm-native:err] Could not read the FCM config (" + ex.GetType().Name + ").");
+                return false;
+            }
+        }
+
+        internal static bool TryParseCredentials(string json, out Credentials? credentials)
+        {
+            credentials = null;
+            try
+            {
                 using var doc = JsonDocument.Parse(json);
-                if (!doc.RootElement.TryGetProperty("fcm_credentials", out var fcm) ||
-                    !fcm.TryGetProperty("gcm", out var gcm))
+                if (!TryGetPropertyIgnoreCase(doc.RootElement, "fcm_credentials", out var fcm) ||
+                    !TryGetPropertyIgnoreCase(fcm, "gcm", out var gcm))
                     return false;
 
                 var androidId = ReadUlong(gcm, "androidId");
@@ -541,19 +555,36 @@ namespace RustPlusDesk.Services
                 };
                 return true;
             }
-            catch (Exception ex)
+            catch (JsonException)
             {
-                _log("[fcm-native:err] read config: " + ex.Message);
                 return false;
             }
         }
 
+        // CredentialsStore.Serialize uses PascalCase; older rustplusjs configs use camelCase.
+        private static bool TryGetPropertyIgnoreCase(JsonElement obj, string name, out JsonElement value)
+        {
+            if (obj.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in obj.EnumerateObject())
+                {
+                    if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        value = property.Value;
+                        return true;
+                    }
+                }
+            }
+            value = default;
+            return false;
+        }
+
         private static ulong ReadUlong(JsonElement obj, string name)
         {
-            if (!obj.TryGetProperty(name, out var v)) return 0;
+            if (!TryGetPropertyIgnoreCase(obj, name, out var v)) return 0;
             return v.ValueKind switch
             {
-                JsonValueKind.String => ulong.TryParse(v.GetString(), out var s) ? s : 0,
+                JsonValueKind.String => ulong.TryParse(v.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : 0,
                 JsonValueKind.Number => v.TryGetUInt64(out var n) ? n : 0,
                 _ => 0,
             };
