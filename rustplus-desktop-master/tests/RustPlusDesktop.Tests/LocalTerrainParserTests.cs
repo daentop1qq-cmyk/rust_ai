@@ -38,6 +38,16 @@ public class LocalTerrainParserTests
     }
 
     [TestMethod]
+    public void LocalViewerNavigationAllowsOnlyTheInMemoryDocument()
+    {
+        Assert.IsTrue(LocalViewerNavigationPolicy.IsDocument(LocalViewerNavigationPolicy.DocumentUrl));
+        Assert.IsFalse(LocalViewerNavigationPolicy.IsDocument("about:blank"));
+        Assert.IsFalse(LocalViewerNavigationPolicy.IsDocument("https://local-terrain.invalid/viewer.html?other=1"));
+        Assert.IsFalse(LocalViewerNavigationPolicy.IsDocument("https://local-terrain.invalid.evil.example/viewer.html"));
+        Assert.IsFalse(LocalViewerNavigationPolicy.IsDocument(null));
+    }
+
+    [TestMethod]
     public void SamplesBiomePlanesWithoutMixingCoordinatesOrChannels()
     {
         var biome = new byte[2 * 2 * 5];
