@@ -108,7 +108,11 @@ public static class NativeFcmRegistrationService
                     "Facepunch returned a token with unreadable expiry metadata (" +
                     (claims.Error ?? "expiry claim missing") + ").");
 
-            // Validate and understand the returned token before registering the push device.
+            if (claims.ExpiresAtUtc <= DateTime.UtcNow)
+                throw new InvalidDataException("Facepunch returned an expired token. Sign in again.");
+
+            // Read token metadata before registering the push device. This does not verify its signature;
+            // Facepunch validates the token when the device is registered.
             // This avoids a successful remote registration followed by a local parser failure.
             if (registerDeviceWithCompanion)
             {

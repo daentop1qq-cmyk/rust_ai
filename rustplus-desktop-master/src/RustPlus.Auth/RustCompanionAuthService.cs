@@ -48,9 +48,9 @@ public static class RustCompanionAuthService
     }
 
     /// <summary>
-    /// Decodes the token's public JWT claims. Standard claims are read from the payload; Facepunch
-    /// has also shipped auth tokens with expiry metadata in the protected header, which is accepted
-    /// as a compatibility fallback. This does not validate the signature; callers that need
+    /// Decodes public claims from a three-part JWT or a two-part Facepunch token whose first
+    /// segment contains JSON claims. Three-part tokens may also carry expiry in the header.
+    /// This does not validate the signature; callers that need
     /// server-side validity must use <see cref="CheckTokenStatusAsync"/>.
     /// </summary>
     public static RustPlusAuthTokenClaims ParseJwtClaims(string? token)
@@ -59,11 +59,28 @@ public static class RustCompanionAuthService
             return RustPlusAuthTokenClaims.Invalid("Token is empty.");
 
         var parts = token.Split('.');
-        if (parts.Length != 3 || parts.Any(string.IsNullOrWhiteSpace))
-            return RustPlusAuthTokenClaims.Invalid("Token is not a three-part JWT.");
+        if ((parts.Length != 2 && parts.Length != 3) || parts.Any(string.IsNullOrWhiteSpace))
+            return RustPlusAuthTokenClaims.Invalid("Token is not a supported two- or three-part format.");
 
         try
         {
+            if (parts.Length == 2)
+            {
+                // Facepunch also returns a compact claims.signature format, not a JWT.
+                // Decoding does not authenticate either segment: Facepunch must validate it.
+                using var claimsDocument = JsonDocument.Parse(DecodeBase64Url(parts[0]));
+                if (claimsDocument.RootElement.ValueKind != JsonValueKind.Object ||
+                    DecodeBase64Url(parts[1]).Length == 0)
+                    return RustPlusAuthTokenClaims.Invalid("Two-part token has invalid claims or signature encoding.");
+                var root = claimsDocument.RootElement;
+                if (!TryReadUnixDate(root, "exp", out var expiry) || expiry is null)
+                    return RustPlusAuthTokenClaims.Invalid("Two-part token has no valid exp claim.");
+                TryReadUnixDate(root, "iat", out var issued);
+                return new RustPlusAuthTokenClaims(true, null,
+                    TryReadUnsigned(root, "steamid", "steam_id", "steamId", "player_id", "playerId", "sub"),
+                    TryReadInt(root, "version", "ver"), issued, expiry);
+            }
+
             var headerBytes = DecodeBase64Url(parts[0]);
             var payloadBytes = DecodeBase64Url(parts[1]);
             using var headerDocument = JsonDocument.Parse(headerBytes);

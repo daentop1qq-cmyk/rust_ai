@@ -72,6 +72,37 @@ public sealed class RustPlusAuthTokenTests
     }
 
     [TestMethod]
+    public void ParseJwtClaims_ReadsTwoPartFacepunchClaims()
+    {
+        const long expiry = 1_900_000_000;
+        var token = EncodeSegment(new { exp = expiry, steamId = "76561198000000001", version = 2 }) + ".c2ln";
+
+        var claims = RustCompanionAuthService.ParseJwtClaims(token);
+
+        Assert.IsTrue(claims.IsWellFormed, claims.Error);
+        Assert.AreEqual(DateTimeOffset.FromUnixTimeSeconds(expiry).UtcDateTime, claims.ExpiresAtUtc);
+        Assert.AreEqual(76561198000000001UL, claims.SteamId);
+        Assert.AreEqual(2, claims.Version);
+        Assert.IsNull(claims.IssuedAtUtc);
+    }
+
+    [TestMethod]
+    public void ParseJwtClaims_RejectsInvalidTwoPartTokens()
+    {
+        Assert.IsFalse(RustCompanionAuthService.ParseJwtClaims(EncodeSegment(new { sub = "1" }) + ".c2ln").IsWellFormed);
+        Assert.IsFalse(RustCompanionAuthService.ParseJwtClaims(EncodeSegment(new { exp = 1900000000 }) + ".!").IsWellFormed);
+        Assert.IsFalse(RustCompanionAuthService.ParseJwtClaims(EncodeSegment(new[] { 1, 2 }) + ".c2ln").IsWellFormed);
+    }
+
+    [TestMethod]
+    public async System.Threading.Tasks.Task CheckTokenStatusAsync_ExpiredTwoPartTokenDoesNotCallNetwork()
+    {
+        var token = EncodeSegment(new { exp = DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds() }) + ".c2ln";
+        var result = await RustCompanionAuthService.CheckTokenStatusAsync(token);
+        Assert.AreEqual(RustPlusTokenStatus.Expired, result.Status);
+    }
+
+    [TestMethod]
     public void ParseJwtClaims_RejectsMalformedTokens()
     {
         var claims = RustCompanionAuthService.ParseJwtClaims("not-a-jwt");
