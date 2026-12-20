@@ -8388,4 +8388,10 @@ Rust+ Desktop регистрирует локальное приложение �
   <data name="CodeUiChangePassword" xml:space="preserve">
     <value>Сменить пароль</value>
   </data>
+  <data name="MapParserMissingTitle" xml:space="preserve"><value>Не найден компонент 3D-карты</value></data>
+  <data name="MapParserMissingMessage" xml:space="preserve"><value>В этой сборке отсутствует MapParser. Используйте сборку с лицензированным компонентом MapParser или добавьте доступную вам копию его исходного кода и пересоберите программу.</value></data>
+  <data name="LocalTerrainTitle" xml:space="preserve"><value>3D-просмотр рельефа (локально)</value></data>
+  <data name="LocalTerrainPick" xml:space="preserve"><value>Выберите файл .map текущего сервера Rust</value></data>
+  <data name="LocalTerrainErrorTitle" xml:space="preserve"><value>Не удалось открыть 3D-карту</value></data>
+  <data name="LocalTerrainErrorMessage" xml:space="preserve"><value>Проверьте файл карты и WebView2 Runtime. Подробности — в журнале приложения.</value></data>
 </root>

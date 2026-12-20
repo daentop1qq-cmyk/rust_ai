@@ -355,7 +355,7 @@ namespace RustPlusDesk.Views
 
         private async Task OpenMap3DAsync()
         {
-            if (_isMap3DActive)
+            if (_isMap3DActive || _isMap3DPreparing)
                 return;
 
             var profile = _vm.Selected;
@@ -393,6 +393,11 @@ namespace RustPlusDesk.Views
 
             try
             {
+                if (MapParserHost.ResolveParserAssembly() is null)
+                {
+                    await OpenLocalTerrainPreviewAsync(selectionVersion);
+                    return;
+                }
                 var result = await RunMapParserAsync(profile!, isPlaceholder, "[3D Map]");
                 if (selectionVersion != _mapSelectionVersion) return;
 
@@ -406,6 +411,9 @@ namespace RustPlusDesk.Views
             {
                 AppendLog($"[3D Map] Preparation failed: {ex.Message}");
                 AppendLog($"[3D Map] {Services.WebView2Diagnostics.Explain(ex)}");
+                ShowInfoSnackbar(Helpers.Loc.Text("LocalTerrainErrorTitle", "Could not open the 3D map"),
+                    Helpers.Loc.Text("LocalTerrainErrorMessage", "Check the map file and WebView2 runtime. See the application log for details."),
+                    Wpf.Ui.Controls.ControlAppearance.Caution);
                 if (selectionVersion == _mapSelectionVersion) RestoreMap2DAfterFailedOpen();
             }
             finally
@@ -475,6 +483,17 @@ namespace RustPlusDesk.Views
                 pickedMapPath: offlineOnly ? savedMapPath : null,
                 knownMapPath: offlineOnly ? null : savedMapPath);
             if (selectionVersion != _mapSelectionVersion || !ReferenceEquals(_vm.Selected, profile)) return null;
+
+            if (!result.ParserReady && MapParserHost.ResolveParserAssembly() is null)
+            {
+                // Picking a different .map cannot help when the parser itself is absent.
+                var message = Helpers.Loc.Text("MapParserMissingMessage",
+                    "MapParser is not included in this build. Use a build that contains the licensed MapParser component, or add an authorized MapParser checkout and rebuild.");
+                AppendLog($"{logPrefix} {message}");
+                ShowInfoSnackbar(Helpers.Loc.Text("MapParserMissingTitle", "3D map component missing"),
+                    message, Wpf.Ui.Controls.ControlAppearance.Caution);
+                return null;
+            }
 
 #if HD_CAMERAS
             if (result.NeedsManualMapSelection && !offlineOnly && profile.IsFullConnected && _rust is RustPlusClientReal levelClient)
