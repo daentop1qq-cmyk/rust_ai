@@ -28,7 +28,8 @@ const gl = new Proxy({
 const canvas = {clientWidth: 800, clientHeight: 600, getContext: () => gl,
   addEventListener: (name, cb) => callbacks[name] = cb, setPointerCapture() {}};
 const error = {textContent: ''};
-const window = {devicePixelRatio: 1, addEventListener() {}, chrome: {webview: {addEventListener(name, cb) { callbacks['webview:' + name] = cb; }}}};
+const hostMessages=[];
+const window = {devicePixelRatio: 1, addEventListener(name, cb) {callbacks['window:'+name]=cb;}, chrome: {webview: {addEventListener(name, cb) { callbacks['webview:' + name] = cb; }, postMessage(message) {hostMessages.push(message.type);}}}};
 const markers = { checked: true, addEventListener(name, cb) { callbacks['markers:' + name] = cb; }};
 const markerCount = {textContent: ''};
 const water = { checked: true, addEventListener(name, cb) { callbacks['water:' + name] = cb; }};
@@ -44,6 +45,9 @@ const elements = {map: canvas, error, heatFile, heatLayer, heatStatus, heatDensi
 vm.runInNewContext(js, {document: {getElementById: name => elements[name], createElement: () => ({})}, window,
   atob, Float32Array, Uint16Array, Uint32Array, Math, Error});
 assert.equal(error.textContent, '');
+assert.deepEqual(hostMessages,['local-viewer-ready']);
+callbacks['window:error']();
+assert.equal(hostMessages.at(-1),'local-viewer-error');
 assert.equal(drawn, 1);
 assert.equal(lastCount, 192 * 192 * 6);
 assert.equal(markerCount.textContent, '2');
