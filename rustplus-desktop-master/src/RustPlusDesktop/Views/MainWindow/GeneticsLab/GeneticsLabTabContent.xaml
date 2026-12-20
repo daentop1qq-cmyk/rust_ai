@@ -1,0 +1,69 @@
+<UserControl
+    x:Class="RustPlusDesk.Views.GeneticsLabTabContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    UseLayoutRounding="True"
+    KeyboardNavigation.TabNavigation="Continue">
+
+    <Grid Background="{DynamicResource AppBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Fullscreen Header Bar with Close Button -->
+        <Grid Margin="2,0,2,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:SymbolIcon Symbol="LeafTwo24" FontSize="22" Foreground="{DynamicResource Accent}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="Генетическая лаборатория" VerticalAlignment="Center" />
+                <TextBlock Margin="10,2,0,0" FontSize="{DynamicResource TypeCaption}" Foreground="{DynamicResource TextSubtle}" Text="Генетика и скрещивание растений Rust" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:Button x:Name="PatchNotesButton" Appearance="Secondary" Click="PatchNotes_Click" Visibility="Collapsed" Content="Список изменений" Icon="{ui:SymbolIcon Symbol=DocumentBulletList24}" ToolTip="Что нового в каждом обновлении генетической лаборатории" AutomationProperties.Name="Список изменений генетической лаборатории" Margin="0,0,8,0" />
+                <ui:Button x:Name="UpdateReadyButton" Appearance="Primary" Click="Reload_Click" Visibility="Collapsed" Content="Обновление готово" Icon="{ui:SymbolIcon Symbol=ArrowDownload24}" ToolTip="Загружена новая версия генетической лаборатории. Перезапустите её, чтобы установить обновление; текущее сканирование остановится." AutomationProperties.Name="Перезапустить генетическую лабораторию и установить обновление" Margin="0,0,8,0" />
+                <ui:Button Appearance="Secondary" Click="Reload_Click" Icon="{ui:SymbolIcon Symbol=ArrowClockwise24}" ToolTip="Перезапустить генетическую лабораторию" AutomationProperties.Name="Перезапустить генетическую лабораторию" Margin="0,0,8,0" />
+                <ui:Button Appearance="Secondary" Click="Minimize_Click" Icon="{ui:SymbolIcon Symbol=Subtract24}" ToolTip="Свернуть в рабочую область и оставить лабораторию работающей в фоне" AutomationProperties.Name="Свернуть генетическую лабораторию" Margin="0,0,8,0" />
+                <ui:Button Appearance="Secondary" Click="Close_Click" Icon="{ui:SymbolIcon Symbol=Dismiss24}" ToolTip="Закрыть генетическую лабораторию и освободить память. Текущее сканирование остановится." AutomationProperties.Name="Закрыть генетическую лабораторию" />
+            </StackPanel>
+        </Grid>
+
+        <!-- WebView2 Container with border card styling -->
+        <Border Grid.Row="1" CornerRadius="10" Background="#121418" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" ClipToBounds="True">
+            <Grid>
+                <!-- The WebView2 is created in code and parented here, so closing can dispose it
+                     outright and reopening can build a fresh one. A disposed WebView2 cannot be
+                     revived, so it cannot be a fixed child declared in XAML. -->
+                <!-- HWND-hosted WebView2 cannot be covered by a WPF overlay. -->
+                <Grid x:Name="WebViewHost" Visibility="Collapsed" />
+
+                <!-- Loading / Fallback Overlay -->
+                <Border x:Name="LoadingOverlay" Background="#FF121418" Visibility="Visible">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ui:ProgressRing IsIndeterminate="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Width="48" Height="48" Margin="0,0,0,16" />
+                        <TextBlock Text="Загрузка генетической лаборатории…" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="FailurePanel" Background="#FF121418" Visibility="Collapsed" Padding="24">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+                        <TextBlock x:Name="FailureTitle" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}" TextAlignment="Center" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="FailureMessage" Margin="0,8,0,16" Foreground="{DynamicResource TextMutedBrush}"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <ui:Button x:Name="RetryButton" Content="Повторить" Appearance="Primary" HorizontalAlignment="Center"
+                                   Click="Retry_Click" AutomationProperties.Name="Повторить загрузку генетической лаборатории" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

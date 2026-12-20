@@ -1,0 +1,3 @@
+files:
+  - source: /src/RustPlusDesktop/Properties/Resources.resx
+    translation: /src/RustPlusDesktop/Properties/lang/%locale%/Resources.%locale%.resx

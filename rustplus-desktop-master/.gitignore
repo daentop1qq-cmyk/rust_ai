@@ -1,0 +1,137 @@
+# --- Visual Studio / .NET ---
+# Private workspaces: keep these ignored before moving or staging anything.
+/vendor/MapParser/
+/vendor/RustPlus.Auth/
+/Submodules/
+/experiments/
+/.cache/
+/artifacts/
+/tools/release/package.json
+/tools/release/package-lock.json
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/*.suo
+*.cache
+*.log
+/graphify-out/
+# Publish-Output (dotnet publish)
+**/publish/
+.antigravitycli
+# NuGet / Paketmanager
+*.nupkg
+!vendor/nuget/*.nupkg
+**/packages/
+*.snupkg
+Releases/
+# Build-Artefakte / Temp
+*.tmp
+*.tmp.*
+*.pid
+*.DS_Store
+Thumbs.db
+graphify-out
+# Inno Setup: .iss im Repo behalten? (optional)
+# Wenn du das Skript NICHT versionieren willst, einkommentieren:
+# *.iss
+
+# Binärdateien nicht versionieren
+*.exe
+*.msi
+*.dll
+
+# Installer-Output: Ordner behalten, Inhalte ignorieren
+installer/Output/*
+!installer/Output/.gitkeep
+
+# Lokale Server-/Helper-Skripte
+**/Scripts/
+!/tools/
+!.github/scripts/
+!src/RustPlusDesktop/Scripts/
+
+# Doku/Assets (rein informativ – wäre auch ohne diese Zeilen ok)
+!README.md
+!LICENSE
+!docs/
+docs/*
+!docs/development/
+!docs/media/
+!docs/releases/
+!docs/README.md
+!src/RustPlusDesktop/*.png
+!src/RustPlusDesktop/*.jpg
+src/RustPlusDesktop/RustPlusDesk_lbvqmzga_wpftmp.csproj
+# Local AI agent config: kept on each developer's disk, never tracked
+/.agents/
+/.claude/
+/.codex/
+/.gemini/
+/.opencode/
+/.serena/
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+# Stray driver logs written when a tool runs with the repo as its working directory
+/NVIDIA Corporation/
+# Secrets config
+.env
+.env.*
+!.env.example
+src/RustPlusDesktop/Services/Data/ObfuscatedSecrets.cs
+tools/server/supabase/.temp/
+.env-backup
+env
+
+
+# MapParser migration runtime/prototype assets
+/MapParser/app.js
+/MapParser/index.html
+/MapParser/style.css
+/MapParser/map_raw_normalized.png
+/MapParser/maps/
+/MapParser/Rust_Assets/
+/MapParser/*.map
+/MapParser/*.rgt_map
+/electron/*
+# Local 3D MapParser workspace and generated parser payloads
+/MapParser/
+/node_modules/
+/package.json
+/package-lock.json
+/logger.js
+/logger.py
+/test_*.js
+/test_*.html
+/build_*.js
+/match_bounds*.js
+/patch_*.ps1
+*.rgt_map
+**/Rust_Assets/
+**/AssetRipper_*/
+**/AssetStudio/
+**/RustEdit/
+**/unneeded Object LODs/
+**/*.fbx
+**/*.glb
+**/*.gltf
+# Allow runtime folder executables and bin directories
+!src/RustPlusDesktop/runtime/**/*.exe
+!src/RustPlusDesktop/runtime/**/bin/
+!src/RustPlusDesktop/runtime/**/bin/**
+
+# Local build secrets
+build_secrets*.zip
+Corel Auto-Preserve/
+
+# Genetics Lab (build assets only; static images & resources stay tracked)
+src/RustPlusDesktop/Features/GeneticsLab/dist/assets/
+src/RustPlusDesktop/Features/GeneticsLab/dist/index.html
+src/RustPlusDesktop/Features/GeneticsLab/node_modules/
+# Its CI runs in rust-genetics-lab; GitHub never runs nested workflows, so keep syncs from re-adding them.
+src/RustPlusDesktop/Features/GeneticsLab/.github/workflows/
+
+# WPF emits a temp project per build with a random name; the single literal entry
+# above only ever matched one of them.
+src/RustPlusDesktop/*_wpftmp.csproj
