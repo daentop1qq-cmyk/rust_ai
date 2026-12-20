@@ -20,7 +20,7 @@ internal static class LocalTerrainParser
     internal sealed record Monument(uint Id, float X, float Y, float Z);
     internal readonly record struct Point(float X, float Y, float Z);
     internal sealed record MapPath(string Kind, IReadOnlyList<Point> Points);
-    internal sealed record Terrain(int Size, int Resolution, byte[] Heights, byte[]? WaterHeights,
+    internal sealed record Terrain(int Size, int Resolution, byte[] Heights, byte[]? WaterHeights, byte[]? BiomeWeights,
         IReadOnlyList<Monument> Monuments, IReadOnlyList<MapPath> Paths);
 
     internal static Terrain Read(string path)
@@ -72,7 +72,7 @@ internal static class LocalTerrainParser
     internal static Terrain ParseWorld(ReadOnlySpan<byte> data)
     {
         int size = 0;
-        byte[]? terrain = null, height = null, water = null;
+        byte[]? terrain = null, height = null, water = null, biome = null;
         var monuments = new List<Monument>();
         var paths = new List<MapPath>();
         int remainingPathNodes = 14000;
@@ -94,6 +94,7 @@ internal static class LocalTerrainParser
                 if (string.Equals(name, "terrain", StringComparison.OrdinalIgnoreCase)) terrain = payload.ToArray();
                 if (string.Equals(name, "height", StringComparison.OrdinalIgnoreCase)) height = payload.ToArray();
                 if (string.Equals(name, "water", StringComparison.OrdinalIgnoreCase)) water = payload.ToArray();
+                if (string.Equals(name, "biome", StringComparison.OrdinalIgnoreCase)) biome = payload.ToArray();
             }
             else if (field == 3 && wire == 2)
             {
@@ -126,7 +127,40 @@ internal static class LocalTerrainParser
             if (waterResolution >= 2 && (long)waterResolution * waterResolution * 2 == water.Length)
                 sampledWater = SampleLayer(water, waterResolution);
         }
-        return new Terrain(size, PreviewResolution, sampled, sampledWater, monuments, paths);
+        return new Terrain(size, PreviewResolution, sampled, sampledWater,
+            biome is null ? null : SampleBiomeWeights(biome), monuments, paths);
+    }
+
+    // The game stores one plane of bytes per biome: arid, temperate, tundra, arctic,
+    // jungle. Preserve weights so the viewer can blend transitions, not invent resources.
+    internal static byte[]? SampleBiomeWeights(byte[] data)
+    {
+        int channels = 0, resolution = 0;
+        foreach (int candidate in new[] { 5, 4, 8 })
+        {
+            int side = (int)Math.Sqrt(data.Length / (double)candidate);
+            if (side >= 2 && (long)side * side * candidate == data.Length)
+            {
+                channels = candidate;
+                resolution = side;
+                break;
+            }
+        }
+        if (channels == 0) return null;
+
+        var result = new byte[PreviewResolution * PreviewResolution * 5];
+        int plane = resolution * resolution;
+        for (int z = 0; z < PreviewResolution; z++)
+        for (int x = 0; x < PreviewResolution; x++)
+        {
+            int sourceX = (int)((long)x * (resolution - 1) / (PreviewResolution - 1));
+            int sourceZ = (int)((long)z * (resolution - 1) / (PreviewResolution - 1));
+            int source = sourceZ * resolution + sourceX;
+            int target = (z * PreviewResolution + x) * 5;
+            for (int channel = 0; channel < Math.Min(channels, 5); channel++)
+                result[target + channel] = data[channel * plane + source];
+        }
+        return result;
     }
 
     private static byte[] SampleLayer(byte[] source, int resolution)
