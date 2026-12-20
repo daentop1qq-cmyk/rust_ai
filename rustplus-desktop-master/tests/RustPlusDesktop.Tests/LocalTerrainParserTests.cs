@@ -38,6 +38,27 @@ public class LocalTerrainParserTests
     }
 
     [TestMethod]
+    public void SamplesBiomePlanesWithoutMixingCoordinatesOrChannels()
+    {
+        var biome = new byte[2 * 2 * 5];
+        biome[0] = 160;             // arid at top-left
+        biome[3] = 90;              // arid at bottom-right
+        biome[4 * 4 + 3] = 200;    // jungle at bottom-right
+        var sampled = LocalTerrainParser.SampleBiomeWeights(biome)!;
+        int last = (193 * 193 - 1) * 5;
+        Assert.AreEqual(160, sampled[0]);
+        Assert.AreEqual(90, sampled[last]);
+        Assert.AreEqual(200, sampled[last + 4]);
+        Assert.AreEqual(0, sampled[4]);
+    }
+
+    [TestMethod]
+    public void RejectsInvalidBiomeLayout()
+    {
+        Assert.IsNull(LocalTerrainParser.SampleBiomeWeights(new byte[19]));
+    }
+
+    [TestMethod]
     public void ReadsAndResamplesTerrain()
     {
         var terrain = LocalTerrainParser.ParseWorld(World());

@@ -27,8 +27,10 @@ Rust+ Desktop v7.0.0 introduced an interactive 2D/3D Map engine. **Please note t
 **What this means for local builds:**
 - You do **not** need the `vendor/MapParser` folder to successfully compile and run the application.
 - The build will succeed without it.
-- Without it, the 3D button offers a separate basic local terrain preview, including unnamed monument points and simplified road, rail, river and powerline paths. Select a current `.map` file manually; the preview does not verify that it belongs to the connected server.
-- The preview is not a replacement for the full viewer: it shows monument positions only as unnamed points; it does not provide monument models, buildings, live players, in-game textures, generated heatmaps, or other advanced features. The full licensed parser and viewer are still needed for those.
+- Without it, the 3D button offers a separate basic local terrain preview, including approximate biome colours, unnamed monument points and simplified road, rail, river and powerline paths. Select a current `.map` file manually; the preview does not verify that it belongs to the connected server.
+- The local preview can import pre-existing `map_data.json` 512×512 `heatmaps` grids (all available categories, up to 128) and overlay them on its terrain in 2D or 3D. The 512×512 layer is applied as a texture rather than sampled at terrain vertices, with an adjustable relative density threshold; layers found only in `cellHeatmapsB64` are not supported. The selected JSON is read locally, and its correspondence to the map is not verified. It does not generate resource heatmaps from a `.map` file.
+- The local preview can also be switched to an orthographic top view (east right, north up); the same approximate layers and team markers are visible there. Mouse wheel changes zoom; dragging rotates only the 3D view.
+- The preview is not a replacement for the full viewer: it shows monument positions only as unnamed points and connected online team members as anonymous points, but has no monument models, buildings, in-game textures, generated heatmaps, or other advanced features. Team positions are shown only when the selected server is fully connected and its map size matches; equal size does not prove the chosen `.map` file is correct. The full licensed parser and viewer are still needed for those.
 
 ---
 

@@ -3,8 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Wpf;
 using RustPlusDesk.Services.LocalMap3D;
 
@@ -44,12 +46,14 @@ public partial class MainWindow
                 kind = p.Kind,
                 points = p.Points.Select(point => new[] { point.X, point.Y, point.Z })
             })))
+            .Replace("__BIOMES__", terrain.BiomeWeights is null ? "" : Convert.ToBase64String(terrain.BiomeWeights))
             .Replace("__WATER__", terrain.WaterHeights is null ? "" : Convert.ToBase64String(terrain.WaterHeights))
             .Replace("__HEIGHTS__", Convert.ToBase64String(terrain.Heights));
 
         // NavigateToString is limited to 2 MB. Avoid an opaque WebView2 error on oversized maps.
         if (html.Length > 1_900_000) throw new InvalidDataException("Map preview is too large for WebView2.");
 
+        var profile = _vm.Selected;
         var view = new WebView2();
         var window = new Window
         {
@@ -62,15 +66,43 @@ public partial class MainWindow
             Owner = this,
             Content = view
         };
-        window.Closed += (_, _) => view.Dispose();
+        bool pageReady = false;
+        var playerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        playerTimer.Tick += (_, _) =>
+        {
+            if (!pageReady || !window.IsVisible || view.CoreWebView2 is null) return;
+            // Coordinates only: no names, IDs, credentials or avatars leave the app. A matching
+            // size is necessary but not sufficient to prove that the selected file is this map.
+            bool matchingContext = selectionVersion == _mapSelectionVersion &&
+                ReferenceEquals(profile, _vm.Selected) && profile?.IsFullConnected == true && _worldSizeS == terrain.Size;
+            var players = matchingContext
+                ? TeamMembers.Where(m => m.IsOnlineAndAlive && m.X.HasValue && m.Y.HasValue &&
+                    double.IsFinite(m.X.Value) && double.IsFinite(m.Y.Value) &&
+                    m.X.Value >= 0 && m.Y.Value >= 0 && m.X.Value <= terrain.Size && m.Y.Value <= terrain.Size)
+                  .Take(64).Select(m => new[] { m.X!.Value, m.Y!.Value }).ToArray()
+                : Array.Empty<double[]>();
+            try { view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "players", players })); }
+            catch (InvalidOperationException) { /* WebView is closing. */ }
+            catch (COMException) { playerTimer.Stop(); } // Browser process exited.
+        };
+        window.Closed += (_, _) => { playerTimer.Stop(); view.Dispose(); };
         try
         {
             window.Show();
             await view.EnsureCoreWebView2Async();
             if (!window.IsVisible) return;
             view.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            view.CoreWebView2.NavigationStarting += (_, args) =>
+            {
+                if (!args.Uri.Equals("about:blank", StringComparison.OrdinalIgnoreCase)) args.Cancel = true;
+            };
+            view.CoreWebView2.NavigationCompleted += (_, args) =>
+            {
+                pageReady = args.IsSuccess;
+                if (pageReady) playerTimer.Start();
+            };
             view.NavigateToString(html);
-            AppendLog("[3D Map] Local terrain preview opened with unnamed monument markers and simplified paths. Player markers and heatmaps require the full viewer.");
+            AppendLog("[3D Map] Local terrain preview opened with approximate biomes, unnamed monuments, simplified paths and team points. The selected map is not verified against the server.");
         }
         catch
         {
