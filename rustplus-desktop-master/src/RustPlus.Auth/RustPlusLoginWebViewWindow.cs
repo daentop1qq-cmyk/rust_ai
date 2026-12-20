@@ -289,7 +289,39 @@ internal sealed class RustPlusLoginWebViewWindow : Window
         var trimmed = token.TrimStart();
         return $"length={token.Length}, dots={token.Count(c => c == '.')}, " +
                $"startsWithBrace={trimmed.StartsWith("{", StringComparison.Ordinal)}, " +
-               $"startsWithBracket={trimmed.StartsWith("[", StringComparison.Ordinal)}";
+               $"startsWithBracket={trimmed.StartsWith("[", StringComparison.Ordinal)}, " +
+               DescribeTokenSegments(token);
+    }
+
+    // Do not log decoded content, property names supplied by the server, or claim values.
+    private static string DescribeTokenSegments(string token)
+    {
+        var parts = token.Split('.');
+        if (parts.Length != 2) return "twoPartSegments=not-applicable";
+        return "segment1=" + DescribeTokenSegment(parts[0]) +
+               ", segment2=" + DescribeTokenSegment(parts[1]);
+    }
+
+    private static string DescribeTokenSegment(string segment)
+    {
+        try
+        {
+            var encoded = segment.Replace('-', '+').Replace('_', '/');
+            if (encoded.Length % 4 == 1) return "not-base64";
+            encoded = encoded.PadRight(encoded.Length + (4 - encoded.Length % 4) % 4, '=');
+            var bytes = Convert.FromBase64String(encoded);
+            try
+            {
+                using var document = JsonDocument.Parse(bytes);
+                var root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) return "json-non-object";
+                var exp = TryGetPropertyIgnoreCase(root, "exp", out _);
+                var iat = TryGetPropertyIgnoreCase(root, "iat", out _);
+                return $"json-object(exp={exp},iat={iat})";
+            }
+            catch (JsonException) { return "base64-non-json"; }
+        }
+        catch (FormatException) { return "not-base64"; }
     }
 
     private static bool IsTrustedFacepunchSource(string source) =>
