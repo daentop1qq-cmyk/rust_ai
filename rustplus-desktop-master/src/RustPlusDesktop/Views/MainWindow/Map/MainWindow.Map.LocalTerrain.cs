@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -53,8 +54,9 @@ public partial class MainWindow
             .Replace("__WATER__", terrain.WaterHeights is null ? "" : Convert.ToBase64String(terrain.WaterHeights))
             .Replace("__HEIGHTS__", Convert.ToBase64String(terrain.Heights));
 
-        // NavigateToString is limited to 2 MB. Avoid an opaque WebView2 error on oversized maps.
+        // Bound memory usage even though the in-memory response is not subject to NavigateToString's limit.
         if (html.Length > 1_900_000) throw new InvalidDataException("Map preview is too large for WebView2.");
+        byte[] pageBytes = Encoding.UTF8.GetBytes(html);
 
         var profile = _vm.Selected;
         var view = new WebView2();
@@ -163,9 +165,25 @@ public partial class MainWindow
                 status.Text = "Процесс WebView2 завершился. Закройте окно и попробуйте снова; подробности в журнале.";
                 AppendLog($"[3D Map] Local viewer process failed: {args.ProcessFailedKind}.");
             };
+            // NavigateToString's NavigationStarting URI is not guaranteed to be about:blank.
+            // Serve the trusted document from memory under a known URL, never from the network.
+            view.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            view.CoreWebView2.WebResourceRequested += (_, args) =>
+            {
+                bool isDocument = LocalViewerNavigationPolicy.IsDocument(args.Request.Uri) &&
+                    string.Equals(args.Request.Method, "GET", StringComparison.OrdinalIgnoreCase);
+                args.Response = view.CoreWebView2.Environment.CreateWebResourceResponse(
+                    new MemoryStream(isDocument ? pageBytes : Array.Empty<byte>(), writable: false),
+                    isDocument ? 200 : 403, isDocument ? "OK" : "Forbidden",
+                    "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n" +
+                    "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'");
+            };
+            view.CoreWebView2.NewWindowRequested += (_, args) => args.Handled = true;
+            ulong? viewerNavigationId = null;
             view.CoreWebView2.NavigationStarting += (_, args) =>
             {
-                if (!string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
+                if (LocalViewerNavigationPolicy.IsDocument(args.Uri)) viewerNavigationId = args.NavigationId;
+                else
                 {
                     args.Cancel = true;
                     AppendLog("[3D Map] Blocked unexpected local viewer navigation.");
@@ -173,7 +191,7 @@ public partial class MainWindow
             };
             view.CoreWebView2.NavigationCompleted += (_, args) =>
             {
-                if (!args.IsSuccess)
+                if (viewerNavigationId == args.NavigationId && !args.IsSuccess)
                 {
                     pageReady = false;
                     startupTimer.Stop();
@@ -183,7 +201,7 @@ public partial class MainWindow
                     AppendLog($"[3D Map] Local viewer navigation failed: {args.WebErrorStatus}.");
                 }
             };
-            view.NavigateToString(html);
+            view.CoreWebView2.Navigate(LocalViewerNavigationPolicy.DocumentUrl);
             AppendLog("[3D Map] Loading local terrain viewer in WebView2.");
         }
         catch
