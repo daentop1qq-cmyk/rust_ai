@@ -267,8 +267,29 @@ internal sealed class RustPlusLoginWebViewWindow : Window
             return;
         }
 
+        var claims = RustCompanionAuthService.ParseJwtClaims(login!.Token);
+        if (!claims.IsWellFormed || claims.ExpiresAtUtc is null)
+        {
+            // A bridge message can be an error or a wrapped value rather than a usable token.
+            // Do not close the window or send an unverified value to device registration.
+            _log("[auth] Ignored a WebView sign-in payload with unreadable token expiry: " +
+                 DescribeTokenShape(login.Token) + ". Token contents were not logged.");
+            _status.Text = "Facepunch вернул неподходящий ответ входа. Окно оставлено открытым; попробуй войти снова или отмени вход.";
+            return;
+        }
+
         _log("[auth] Captured the Rust+ sign-in payload from Facepunch's WebView bridge.");
-        CompleteLogin(login!);
+        CompleteLogin(login);
+    }
+
+    // Only fixed labels and aggregate properties are logged; neither token nor arbitrary JSON
+    // keys are safe to print (a server response could put credentials in a key or error text).
+    private static string DescribeTokenShape(string token)
+    {
+        var trimmed = token.TrimStart();
+        return $"length={token.Length}, dots={token.Count(c => c == '.')}, " +
+               $"startsWithBrace={trimmed.StartsWith("{", StringComparison.Ordinal)}, " +
+               $"startsWithBracket={trimmed.StartsWith("[", StringComparison.Ordinal)}";
     }
 
     private static bool IsTrustedFacepunchSource(string source) =>
